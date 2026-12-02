@@ -1,10 +1,7 @@
-import re
 from .base import Column
 from .intcolumn import UInt64Column
+from .util import get_inner_spec, get_inner_columns
 from ..util.helpers import pairwise
-
-
-comma_re = re.compile(r',(?![^()]*\))')
 
 
 class MapColumn(Column):
@@ -70,10 +67,15 @@ class MapColumn(Column):
 
 
 def create_map_column(spec, column_by_spec_getter, column_options):
-    # Match commas outside of parentheses, so we don't match the comma in
-    # Decimal types.
-    key, value = comma_re.split(spec[4:-1])
-    key_column = column_by_spec_getter(key.strip())
-    value_column = column_by_spec_getter(value.strip())
+    inner_spec = get_inner_spec('Map', spec)
+    columns = get_inner_columns(inner_spec)
+
+    if len(columns) != 2:
+        raise ValueError(
+            'Incorrect Map argument: Map requires exactly 2 argument types (key and value)',
+        )
+
+    key_column = column_by_spec_getter(columns[0].strip())
+    value_column = column_by_spec_getter(columns[1].strip())
 
     return MapColumn(key_column, value_column, **column_options)
